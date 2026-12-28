@@ -24,6 +24,12 @@ export function level(indent) {
   return tabs + Math.floor((indent.length - tabs) / 2);
 }
 
+// Adds a block after the last line that has something on it.
+export const addToEnd = (text, block) => {
+  const body = text.replace(/(^|\n)[ \t]*(\n[ \t]*)*$/, '');
+  return (body ? body + '\n' : '') + block + '\n';
+};
+
 const LINK = /\[\[([^\[\]|#]+)(?:#[^\[\]|]*)?(?:\|[^\[\]]*)?\]\]/g;
 export const linksIn = text => [...text.matchAll(LINK)].map(m => m[1].trim());
 

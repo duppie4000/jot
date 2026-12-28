@@ -128,6 +128,27 @@ const PORT = 8124, URL_ = `http://127.0.0.1:${PORT}/`;
       await p.locator('#more').tap(); await p.getByText('Show as plain text').tap(); await p.locator('#raw').press('Control+End'); await d.type('raw end');
       await until(() => /raw end$/.test(hub.files['Game todos.md']), 'raw');
     },
+    async 'jot straight into a note; move items out of the Inbox and undo'() {
+      const hub = hubOf(); hub.push({ ...hub.files, 'Inbox.md': '- [ ] keep\n- [ ] parent\n\t- [x] child\n- [ ] last\n' });
+      const { p, ...d } = await device(hub, phoneOpts);
+      await p.goto(URL_ + '#/'); await p.locator('#dest').tap();
+      if (shots) await p.screenshot({ path: shots + '/phone-pick.png' });
+      await p.locator('#pick-list button', { hasText: 'Multiplayer' }).tap();
+      await p.fill('#quick-text', 'hot seat'); await p.keyboard.press('Enter');
+      await until(() => /2v2\n- \[ \] hot seat\n$/.test(hub.files['Multiplayer.md']), 'straight into a note');
+      await d.open('Inbox');
+      if (shots) await p.screenshot({ path: shots + '/phone-inbox.png' });
+      await d.row('parent').locator('.move').tap(); await p.locator('#pick-list button', { hasText: 'Multiplayer' }).tap();
+      await until(() => hub.files['Inbox.md'] === '- [ ] keep\n- [ ] last\n' && /hot seat\n- \[ \] parent\n\t- \[x\] child\n$/.test(hub.files['Multiplayer.md']), 'move');
+      await p.locator('#toast button').tap();
+      await until(() => /parent\n\t- \[x\] child\n- \[ \] last/.test(hub.files['Inbox.md']) && /hot seat\n$/.test(hub.files['Multiplayer.md']), 'undo move');
+      await d.row('child').locator('.move').tap(); await p.locator('#pick-list .new').tap(); await p.fill('#ask-input', 'Fresh'); await p.locator('#ask-yes').tap();
+      await until(() => hub.files['Fresh.md'] === '- [x] child\n' && !/child/.test(hub.files['Inbox.md']), 'move to a new note');
+      await d.open('Multiplayer'); assert.equal(await p.locator('.move').count(), 0);
+      await d.row('1v2').locator('.text').tap(); await d.type(' typed'); await p.locator('.row.active .move').tap(); await p.locator('#pick-list button', { hasText: 'Inbox' }).tap();
+      await until(() => /1v2 typed\n$/.test(hub.files['Inbox.md']) && !/1v2/.test(hub.files['Multiplayer.md']), 'move while editing');
+      await p.reload(); await p.goto(URL_ + '#/'); assert.match(await p.locator('#dest').textContent(), /Inbox/);
+    },
     async 'public repo refused; bad key explained; script in a note stays text'() {
       const hub = hubOf(); hub.private = false;
       const { p, ...d } = await device(hub, phoneOpts, false);

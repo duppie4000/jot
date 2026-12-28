@@ -2,7 +2,7 @@ import { openDb, isDirty } from './db.js';
 import { runSync } from './engine.js';
 import { github } from './github.js';
 import { merge3, followLine } from './merge.js';
-import { parse, format, level, linksIn, renameLinks } from './lines.js';
+import { parse, format, level, linksIn, renameLinks, addToEnd } from './lines.js';
 import { inline } from './render.js';
 
 const $ = id => document.getElementById(id);
@@ -36,7 +36,7 @@ const find = name => notes.find(n => same(nameOf(n.path), name)) || notes.find(n
 
 async function refresh() {
   await load();
-  drawList(); drawBadge();
+  drawList(); drawBadge(); drawDest();
   if (!ed.path || ed.saving) return;
   const rec = notes.find(n => n.path === ed.path);
   if (!rec) { toast(`“${nameOf(ed.path)}” was removed on another device`); return go('#/'); }
@@ -117,7 +117,7 @@ function paint(row, line, i, code) {
   row.classList.toggle('active', active);
   row.dataset.i = i;
   row.style.setProperty('--level', level(p.indent));
-  row.querySelector('.mark')?.remove();
+  row.querySelector('.mark')?.remove(); row.querySelector('.move')?.remove();
   if (p.kind === 'todo') {
     const b = el('button', 'mark', el('span', 'box', icon('todo')));
     b.type = 'button'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', p.check === 'x');
@@ -141,6 +141,12 @@ function paint(row, line, i, code) {
     ta?.remove();
     row.querySelector('.text')?.remove();
     row.append(el('div', 'text', code ? line : inline(p.text.trim() ? p.text : '\u200b', n => !!find(n))));
+  }
+  // Every Inbox line can be filed with one tap; elsewhere only the line being edited.
+  if (!code && line.trim() && p.text.trim() && (active || ed.path === INBOX)) {
+    const b = el('button', 'move', icon('move'));
+    b.type = 'button'; b.setAttribute('aria-label', `Move to another note: ${p.text.trim()}`);
+    row.append(b);
   }
   return row;
 }
@@ -251,6 +257,7 @@ $('rows').addEventListener('click', e => {
   if (!row) return;
   const i = +row.dataset.i;
   if (e.target.closest('button.mark')) return toggle(i);
+  if (e.target.closest('button.move')) return moveLine(i);
   if (i === ed.active || !getSelection().isCollapsed) return;
   let caret = Infinity;
   const box = row.querySelector('.text'), text = parse(lines()[i]).text;
@@ -258,6 +265,7 @@ $('rows').addEventListener('click', e => {
   if (hit && hit.offsetNode.parentNode === box && box.textContent === text) caret = hit.offset;
   activate(i, caret);
 });
+$('rows').addEventListener('mousedown', e => { if (e.target.closest('.move')) e.preventDefault(); });
 $('tail').addEventListener('click', () => {
   const all = lines();
   if (all.at(-1) !== '') { all.push(''); setLines(all); }
@@ -271,6 +279,28 @@ function span(all, i) { // a line and everything nested under it
   while (e < all.length && all[e].trim() && parse(all[e]).kind !== 'text' && parse(all[e]).kind !== 'heading' && level(parse(all[e]).indent) > lv) e++;
   return e;
 }
+async function moveLine(i) {
+  const from = ed.path, seen = lines();
+  const to = await pickNote('Move to', from);
+  if (!to || ed.path !== from) return;
+  // The note may have changed behind the dialog, so find the line again.
+  const now = lines(), at = followLine(seen, now, i);
+  if (at < 0) return toast('That line just changed. Try again.');
+  if (ed.active >= 0) deactivate();
+  const end = span(now, at), pad = parse(now[at]).indent;
+  const block = now.slice(at, end).map(l => (l.startsWith(pad) ? l.slice(pad.length) : l)).join('\n');
+  const rest = [...now.slice(0, at), ...now.slice(end)].join('\n');
+  const old = (await db.get(to))?.text ?? '', next = addToEnd(old, block);
+  try { await db.editAll([{ path: from, prev: now.join('\n'), next: rest }, { path: to, prev: old, next }]); }
+  catch { return toast('Could not save on this device. Is its storage full?'); }
+  await changed();
+  toast(`Moved to ${nameOf(to)}`, 'Undo', async () => {
+    await db.editAll([{ path: from, prev: rest, next: now.join('\n') }, { path: to, prev: next, next: old }]);
+    changed();
+  });
+}
+const changed = async () => { await refresh(); channel.postMessage('changed'); syncSoon(); };
+
 function tool(name) {
   if (name === 'undo') {
     if (!ed.undo.length) return toast('Nothing to undo');
@@ -404,6 +434,31 @@ function ask({ title, text = '', yes, value, check }) {
 }
 const freeName = (n, not) => badName(n) || (notes.some(x => x.path !== not && same(nameOf(x.path), n)) ? 'A note with that name already exists.' : '');
 
+// Resolves to the path of the chosen (or newly made) note, or null.
+async function pickNote(title, not) {
+  const box = $('pick');
+  $('pick-title').textContent = title;
+  const choice = (label, value, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = () => box.close(value); return b; };
+  $('pick-list').replaceChildren(...notes.filter(n => n.path !== not).map(n => choice(nameOf(n.path), 'to:' + n.path, '')), choice('New note', 'new', 'new'));
+  $('pick-no').onclick = () => box.close('');
+  box.returnValue = ''; box.showModal(); $('pick-list').scrollTop = 0;
+  await new Promise(done => { box.onclose = done; });
+  if (box.returnValue.startsWith('to:')) return box.returnValue.slice(3);
+  if (box.returnValue !== 'new') return null;
+  const name = await ask({ title: 'New note', yes: 'Create', value: '', check: freeName });
+  if (!name) return null;
+  await db.edit(name + '.md', '', ''); await load();
+  return name + '.md';
+}
+
+// Where a quick thought goes. Stays put while the app is open, then back to the Inbox.
+let dest = INBOX;
+function drawDest() {
+  if (!notes.some(n => n.path === dest)) dest = INBOX;
+  $('dest').lastElementChild.textContent = nameOf(dest);
+}
+$('dest').onclick = async () => { dest = await pickNote('Where should it go?') || dest; drawDest(); $('quick-text').focus(); };
+
 async function create(name) {
   await db.edit(name + '.md', '', '');
   await load(); syncSoon();
@@ -423,11 +478,10 @@ $('quick').addEventListener('submit', async e => {
   const t = $('quick-text').value.trim();
   if (!t) return $('quick-text').focus();
   $('quick-text').value = '';
-  const old = (await db.get(INBOX))?.text ?? '';
-  const body = old.replace(/\n+$/, '');
-  try { await db.edit(INBOX, old, (body ? body + '\n' : '') + '- [ ] ' + t + '\n'); toast('Added to Inbox'); }
+  const to = dest, old = (await db.get(to))?.text ?? '';
+  try { await db.edit(to, old, addToEnd(old, '- [ ] ' + t)); toast(`Added to ${nameOf(to)}`); }
   catch { $('quick-text').value = t; toast('Could not save on this device. Is its storage full?'); }
-  await refresh(); channel.postMessage('changed'); syncSoon();
+  changed();
 });
 
 const menu = on => { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', on); };
@@ -581,7 +635,7 @@ function route() {
   }
   if (view !== 'note') { ed.path = null; ed.active = -1; $('rows').replaceChildren(); document.title = 'Jot'; }
   if (view === 'setup') drawSetup();
-  drawList(); drawBadge();
+  drawList(); drawBadge(); drawDest();
 }
 addEventListener('hashchange', async () => { await load(); route(); });
 

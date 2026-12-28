@@ -45,15 +45,15 @@ export async function openDb(name = 'jot') {
 
     // The editor says "it was prev, now it is next". If sync or another tab
     // changed the note in between, the edit is merged in instead of winning.
-    async edit(path, prev, next) {
-      const [rec] = await change([path], r => {
-        r ??= { path, text: null, base: null, baseSha: null, clashes: [] };
-        if (r.text === null || r.text === prev) return [{ ...r, text: next }];
-        const m = merge3(prev, next, r.text);
-        return [{ ...r, text: m.text, clashes: [...r.clashes, ...m.clashes] }];
-      });
-      return rec.text;
-    },
+    // Several edits given together are saved together or not at all.
+    editAll: edits => change(edits.map(e => e.path), (...recs) => recs.map((r, i) => {
+      const { path, prev, next } = edits[i];
+      r ??= { path, text: null, base: null, baseSha: null, clashes: [] };
+      if (r.text === null || r.text === prev) return { ...r, text: next };
+      const m = merge3(prev, next, r.text);
+      return { ...r, text: m.text, clashes: [...r.clashes, ...m.clashes] };
+    })),
+    edit: async (path, prev, next) => (await db.editAll([{ path, prev, next }]))[0].text,
     remove: path => change([path], r => [!r || r.base === null ? null : { ...r, text: null, clashes: [] }]),
     rename: (from, to) => change([from, to], (a, b) => {
       if (!a || a.text === null || (b && b.text !== null)) throw new Error('That name is already taken');

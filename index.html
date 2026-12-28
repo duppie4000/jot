@@ -28,6 +28,7 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M4 12h11M11 8l4 4-4 4M19.5 5v14"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 </svg>
 
@@ -39,9 +40,10 @@
       <button class="icon" id="settings" type="button" aria-label="Sync settings"><svg><use href="#i-gear"/></svg></button>
     </header>
     <form id="quick">
-      <input id="quick-text" autocomplete="off" enterkeyhint="done" placeholder="Add to Inbox" aria-label="Add to Inbox">
+      <input id="quick-text" autocomplete="off" enterkeyhint="done" placeholder="Jot something down" aria-label="Jot something down">
       <button class="icon solid" aria-label="Add"><svg><use href="#i-plus"/></svg></button>
     </form>
+    <button id="dest" type="button" aria-haspopup="dialog">Goes to <b>Inbox</b></button>
     <input id="search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off">
     <nav id="notes"></nav>
     <button id="new" type="button"><svg><use href="#i-plus"/></svg>New note</button>
@@ -116,6 +118,11 @@
     <p id="ask-error" class="error" role="alert"></p>
     <div class="actions"><button type="button" id="ask-no" class="plain">Cancel</button><button id="ask-yes" value="yes"></button></div>
   </form>
+</dialog>
+<dialog id="pick" aria-labelledby="pick-title">
+  <h2 id="pick-title"></h2>
+  <div id="pick-list"></div>
+  <div class="actions"><button type="button" id="pick-no" class="plain">Cancel</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body>

@@ -3,7 +3,7 @@
 import { openDb, isDirty } from './js/db.js';
 import { runSync } from './js/engine.js';
 
-const VERSION = 'da43d98633';
+const VERSION = '7107ad7bd4';
 const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/app.js', 'js/db.js', 'js/engine.js', 'js/github.js', 'js/lines.js', 'js/merge.js', 'js/render.js', 'js/sync.js'];
 const CACHE = 'jot-' + VERSION;

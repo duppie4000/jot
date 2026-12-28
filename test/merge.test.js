@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { merge3, followLine } from '../js/merge.js';
-import { parse, format, renameLinks, linksIn } from '../js/lines.js';
+import { parse, format, renameLinks, linksIn, addToEnd } from '../js/lines.js';
 
 const m = (b, o, t) => merge3(b, o, t);
 const J = (...l) => l.join('\n');
@@ -47,6 +47,10 @@ test('indent here, tick there', () => {
 test('followLine tracks the line being edited', () => {
   assert.equal(followLine(['a', 'b'], ['new', 'a', 'b'], 1), 2);
   assert.equal(followLine(['a', 'b'], ['a'], 1), -1);
+});
+test('adding to the end keeps what is there and skips trailing blank lines', () => {
+  assert.equal(addToEnd('', 'x'), 'x\n'); assert.equal(addToEnd('\n', 'x'), 'x\n'); assert.equal(addToEnd('a', 'x'), 'a\nx\n');
+  assert.equal(addToEnd('a\n\nb\n\t\n \n\n', 'x'), 'a\n\nb\nx\n'); assert.equal(addToEnd('a\n- [ ] ', 'x'), 'a\n- [ ] \nx\n');
 });
 test('links', () => {
   assert.deepEqual(linksIn('[[A]] and [[B & C|see]] [[D#part]]'), ['A', 'B & C', 'D']);

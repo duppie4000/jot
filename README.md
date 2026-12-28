@@ -7,6 +7,10 @@ Notes and to-do lists that work offline and stay in sync between devices. Notes 
 2. Open the app, tap the settings icon and follow the steps. Each device gets its own key, limited to the notes repo.
 3. Install it: on Android, Chrome menu → **Add to Home screen**. On a computer, use the install icon in Chrome's address bar.
 
+## Jotting
+- Type a thought at the top of the list. "Goes to" picks the note it lands in, and starts at Inbox each time you open the app.
+- In the Inbox, the arrow next to an item moves it, and anything nested under it, to another note. In other notes, tap a line to see its arrow.
+
 ## How sync works
 - Every change is saved on the device first, then uploaded after a short pause.
 - While open, the app checks for changes every 20 seconds, and whenever you return to it. In Chrome, waiting changes can also upload after you close it.
