@@ -8,8 +8,9 @@ Notes and to-do lists that work offline and stay in sync between devices. Notes 
 3. Install it: on Android, Chrome menu → **Add to Home screen**. On a computer, use the install icon in Chrome's address bar.
 
 ## Jotting
-- Type a thought at the top of the list. "Goes to" picks the note it lands in, and starts at Inbox each time you open the app.
-- In the Inbox, the arrow next to an item moves it, and anything nested under it, to another note. In other notes, tap a line to see its arrow.
+- Type a thought at the top of the list. "Goes to" picks the note it lands in, or a header inside it, and starts at Inbox each time you open the app.
+- In the Inbox, the arrow next to an item moves it, and anything nested under it, to another note. In other notes, tap a line to see its arrow. You can also move it under another header in the same note.
+- Headers are Markdown headings, short lines with a list right below them, and short lines in capitals.
 
 ## How sync works
 - Every change is saved on the device first, then uploaded after a short pause.

@@ -112,7 +112,10 @@ dialog::backdrop { background: #0007; }
 dialog h2 { margin: 0 0 8px; font-size: 1.15rem; } dialog p { margin: 0 0 8px; overflow-wrap: anywhere; }
 #pick-list { max-height: 55dvh; overflow-y: auto; margin: 0 -8px; }
 #pick-list button { display: block; width: 100%; min-height: 46px; padding: 8px; text-align: left; border-radius: 8px; overflow-wrap: anywhere; }
-#pick-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
+#pick-list > .note:not(:first-child), #pick-list > .new { border-top: 1px solid var(--line); border-radius: 0; }
+#pick-list > .note { font-weight: 550; }
+#pick-list > .head { padding-left: 28px; color: var(--muted); }
+#pick-list > p { margin: 0; padding: 8px; font-size: .9rem; color: var(--muted); }
 #pick-list button:hover { background: var(--soft); } #pick-list button.new { color: var(--accent); font-weight: 600; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
 #toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); translate: -50%; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: calc(100vw - 32px); width: max-content; z-index: 9; }

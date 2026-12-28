@@ -2,7 +2,7 @@ import { openDb, isDirty } from './db.js';
 import { runSync } from './engine.js';
 import { github } from './github.js';
 import { merge3, followLine } from './merge.js';
-import { parse, format, level, linksIn, renameLinks, addToEnd } from './lines.js';
+import { parse, format, level, linksIn, renameLinks, headersOf, addUnder, moveWithin } from './lines.js';
 import { inline } from './render.js';
 
 const $ = id => document.getElementById(id);
@@ -283,19 +283,27 @@ async function moveLine(i) {
   const from = ed.path, seen = lines();
   const to = await pickNote('Move to', from);
   if (!to || ed.path !== from) return;
+  const where = placeName(to);
   // The note may have changed behind the dialog, so find the line again.
   const now = lines(), at = followLine(seen, now, i);
   if (at < 0) return toast('That line just changed. Try again.');
   if (ed.active >= 0) deactivate();
   const end = span(now, at), pad = parse(now[at]).indent;
   const block = now.slice(at, end).map(l => (l.startsWith(pad) ? l.slice(pad.length) : l)).join('\n');
-  const rest = [...now.slice(0, at), ...now.slice(end)].join('\n');
-  const old = (await db.get(to))?.text ?? '', next = addToEnd(old, block);
-  try { await db.editAll([{ path: from, prev: now.join('\n'), next: rest }, { path: to, prev: old, next }]); }
+  const text = now.join('\n');
+  let edits;
+  if (to.path === from) edits = [{ path: from, prev: text, next: moveWithin(text, at, end, to.head) }];
+  else {
+    const old = (await db.get(to.path))?.text ?? '';
+    edits = [{ path: from, prev: text, next: [...now.slice(0, at), ...now.slice(end)].join('\n') },
+      { path: to.path, prev: old, next: addUnder(old, to.head, block) }];
+  }
+  if (edits[0].prev === edits[0].next) return toast('It’s already there');
+  try { await db.editAll(edits); }
   catch { return toast('Could not save on this device. Is its storage full?'); }
   await changed();
-  toast(`Moved to ${nameOf(to)}`, 'Undo', async () => {
-    await db.editAll([{ path: from, prev: rest, next: now.join('\n') }, { path: to, prev: next, next: old }]);
+  toast(`Moved to ${where}`, 'Undo', async () => {
+    await db.editAll(edits.map(e => ({ path: e.path, prev: e.next, next: e.prev })));
     changed();
   });
 }
@@ -434,28 +442,38 @@ function ask({ title, text = '', yes, value, check }) {
 }
 const freeName = (n, not) => badName(n) || (notes.some(x => x.path !== not && same(nameOf(x.path), n)) ? 'A note with that name already exists.' : '');
 
-// Resolves to the path of the chosen (or newly made) note, or null.
-async function pickNote(title, not) {
+const placeName = to => nameOf(to.path) + (to.head ? ` › ${to.head.name}` : '');
+
+// Resolves to { path, head } for the chosen note (or header in it), or null.
+async function pickNote(title, here) {
   const box = $('pick');
   $('pick-title').textContent = title;
-  const choice = (label, value, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = () => box.close(value); return b; };
-  $('pick-list').replaceChildren(...notes.filter(n => n.path !== not).map(n => choice(nameOf(n.path), 'to:' + n.path, '')), choice('New note', 'new', 'new'));
-  $('pick-no').onclick = () => box.close('');
-  box.returnValue = ''; box.showModal(); $('pick-list').scrollTop = 0;
+  let picked = null, fresh = false;
+  const choice = (label, value, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = () => { if (value) picked = value; else fresh = true; box.close(); }; return b; };
+  const group = n => {
+    const heads = headersOf(n.text.split('\n')).map(h => choice(h.name, { path: n.path, head: { name: h.name, n: h.n } }, 'head'));
+    if (n.path !== here) return [choice(nameOf(n.path), { path: n.path, head: null }, 'note'), ...heads];
+    return heads.length ? [el('p', '', 'In this note'), ...heads] : [];
+  };
+  const order = [...notes.filter(n => n.path === here), ...notes.filter(n => n.path !== here)];
+  $('pick-list').replaceChildren(...order.flatMap(group), choice('New note', null, 'new'));
+  $('pick-no').onclick = () => box.close();
+  box.showModal(); $('pick-list').scrollTop = 0;
   await new Promise(done => { box.onclose = done; });
-  if (box.returnValue.startsWith('to:')) return box.returnValue.slice(3);
-  if (box.returnValue !== 'new') return null;
+  if (!fresh) return picked;
   const name = await ask({ title: 'New note', yes: 'Create', value: '', check: freeName });
   if (!name) return null;
   await db.edit(name + '.md', '', ''); await load();
-  return name + '.md';
+  return { path: name + '.md', head: null };
 }
 
 // Where a quick thought goes. Stays put while the app is open, then back to the Inbox.
-let dest = INBOX;
+let dest = { path: INBOX, head: null };
 function drawDest() {
-  if (!notes.some(n => n.path === dest)) dest = INBOX;
-  $('dest').lastElementChild.textContent = nameOf(dest);
+  const n = notes.find(x => x.path === dest.path);
+  if (!n) dest = { path: INBOX, head: null };
+  else if (dest.head && !headersOf(n.text.split('\n')).some(h => h.name === dest.head.name && h.n === dest.head.n)) dest = { path: n.path, head: null };
+  $('dest').lastElementChild.textContent = placeName(dest);
 }
 $('dest').onclick = async () => { dest = await pickNote('Where should it go?') || dest; drawDest(); $('quick-text').focus(); };
 
@@ -478,8 +496,8 @@ $('quick').addEventListener('submit', async e => {
   const t = $('quick-text').value.trim();
   if (!t) return $('quick-text').focus();
   $('quick-text').value = '';
-  const to = dest, old = (await db.get(to))?.text ?? '';
-  try { await db.edit(to, old, addToEnd(old, '- [ ] ' + t)); toast(`Added to ${nameOf(to)}`); }
+  const to = dest, old = (await db.get(to.path))?.text ?? '';
+  try { await db.edit(to.path, old, addUnder(old, to.head, '- [ ] ' + t)); toast(`Added to ${placeName(to)}`); }
   catch { $('quick-text').value = t; toast('Could not save on this device. Is its storage full?'); }
   changed();
 });

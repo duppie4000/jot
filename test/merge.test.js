@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { merge3, followLine } from '../js/merge.js';
-import { parse, format, renameLinks, linksIn, addToEnd } from '../js/lines.js';
+import { parse, format, renameLinks, linksIn, addToEnd, headersOf, addUnder, moveWithin } from '../js/lines.js';
 
 const m = (b, o, t) => merge3(b, o, t);
 const J = (...l) => l.join('\n');
@@ -51,6 +51,29 @@ test('followLine tracks the line being edited', () => {
 test('adding to the end keeps what is there and skips trailing blank lines', () => {
   assert.equal(addToEnd('', 'x'), 'x\n'); assert.equal(addToEnd('\n', 'x'), 'x\n'); assert.equal(addToEnd('a', 'x'), 'a\nx\n');
   assert.equal(addToEnd('a\n\nb\n\t\n \n\n', 'x'), 'a\n\nb\nx\n'); assert.equal(addToEnd('a\n- [ ] ', 'x'), 'a\n- [ ] \nx\n');
+});
+const PLAN = 'intro\n\n1.0 Polish\n- [x] a\n- [ ] b\n\t- [ ] b1\n\nCustom mode \n- [ ] \n\nCHORES\n\nFEATURES\n- [ ] f\n\n## Loose ideas:\nsome prose.\n\nFree play:\n\t- maps\n';
+test('headers are found the way people write them', () => {
+  assert.deepEqual(headersOf(PLAN.split('\n')).map(h => h.name), ['1.0 Polish', 'Custom mode', 'CHORES', 'FEATURES', 'Loose ideas', 'Free play']);
+  assert.deepEqual(headersOf(['```', '# no', '```', 'Same', '- a', 'Same', '- b']).map(h => h.n), [0, 1]);
+  assert.deepEqual(headersOf(['Just a sentence.', 'Another', '', '- list']), []);
+});
+test('adding under a header', () => {
+  const add = (name, n = 0) => addUnder(PLAN, { name, n }, '- [ ] new\n\t- [ ] kid');
+  assert.match(add('1.0 Polish'), /\t- \[ \] b1\n- \[ \] new\n\t- \[ \] kid\n\nCustom mode/);
+  assert.match(add('Custom mode'), /Custom mode \n- \[ \] new\n\t- \[ \] kid\n\nCHORES/);
+  assert.match(add('CHORES'), /CHORES\n- \[ \] new\n\t- \[ \] kid\n\nFEATURES/);
+  assert.match(add('Loose ideas'), /some prose\.\n- \[ \] new/);
+  assert.match(add('Free play'), /\t- maps\n\t- \[ \] new\n\t\t- \[ \] kid\n$/);
+  assert.equal(add('Gone'), addToEnd(PLAN, '- [ ] new\n\t- [ ] kid'));
+});
+test('moving within a note keeps every line exactly once', () => {
+  const lines = PLAN.split('\n'), heads = headersOf(lines), sorted = t => t.split('\n').map(l => l.trim()).filter(l => l && l !== '- [ ]').sort();
+  for (const [from, to] of [[3, 4], [4, 6], [5, 6], [13, 14], [19, 20]])
+    for (const h of [...heads, null]) assert.deepEqual(sorted(moveWithin(PLAN, from, to, h)), sorted(PLAN), `${from}-${to} ${h?.name}`);
+  assert.equal(moveWithin(PLAN, 4, 6, heads[0]), PLAN);
+  assert.match(moveWithin(PLAN, 3, 4, heads[0]), /1\.0 Polish\n- \[ \] b\n\t- \[ \] b1\n- \[x\] a\n/);
+  assert.match(moveWithin(PLAN, 13, 14, heads[0]), /b1\n- \[ \] f\n\nCustom/);
 });
 test('links', () => {
   assert.deepEqual(linksIn('[[A]] and [[B & C|see]] [[D#part]]'), ['A', 'B & C', 'D']);

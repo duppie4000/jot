@@ -149,6 +149,22 @@ const PORT = 8124, URL_ = `http://127.0.0.1:${PORT}/`;
       await until(() => /1v2 typed\n$/.test(hub.files['Inbox.md']) && !/1v2/.test(hub.files['Multiplayer.md']), 'move while editing');
       await p.reload(); await p.goto(URL_ + '#/'); assert.match(await p.locator('#dest').textContent(), /Inbox/);
     },
+    async 'under a header: jotting, filing from the Inbox, and within a note'() {
+      const hub = hubOf(); hub.push({ ...hub.files, 'Plan.md': '1.0 Polish\n- [ ] a\n\nFEATURES\n- [ ] f\n\n## Later\n' });
+      const { p, ...d } = await device(hub, phoneOpts), head = t => p.locator('#pick-list .head', { hasText: t });
+      await p.goto(URL_ + '#/'); await p.locator('#dest').tap();
+      if (shots) await p.screenshot({ path: shots + '/phone-heads.png' });
+      await head('FEATURES').tap(); await p.locator('#dest', { hasText: 'Plan › FEATURES' }).waitFor({ timeout: 3000 });
+      await p.fill('#quick-text', 'moods'); await p.keyboard.press('Enter');
+      await until(() => /FEATURES\n- \[ \] f\n- \[ \] moods\n\n## Later/.test(hub.files['Plan.md']), 'jot under a header');
+      await d.open('Inbox'); await d.row('darker map').locator('.move').tap(); await head('Later').tap();
+      await until(() => /## Later\n- \[ \] Try a darker map border/.test(hub.files['Plan.md']) && !/darker/.test(hub.files['Inbox.md']), 'file under a header');
+      await d.open('Plan'); await d.row('moods').locator('.text').tap(); await p.locator('.row.active .move').tap();
+      if (shots) await p.screenshot({ path: shots + '/phone-within.png' });
+      await head('1.0 Polish').tap();
+      await until(() => /^1\.0 Polish\n- \[ \] a\n- \[ \] moods\n\nFEATURES\n- \[ \] f\n\n## Later/.test(hub.files['Plan.md']), 'move within');
+      await p.locator('#toast button').tap(); await until(() => /- \[ \] f\n- \[ \] moods/.test(hub.files['Plan.md']), 'undo within');
+    },
     async 'public repo refused; bad key explained; script in a note stays text'() {
       const hub = hubOf(); hub.private = false;
       const { p, ...d } = await device(hub, phoneOpts, false);
