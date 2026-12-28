@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+# Notes never belong in this public repo
+*.md
+!README.md
+!claude/SKILL.md

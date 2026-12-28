@@ -1,0 +1,14 @@
+{
+  "name": "jot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node test/serve.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node test/e2e.cjs",
+    "version": "node test/stamp.js"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6"
+  }
+}

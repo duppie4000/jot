@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a21" media="(prefers-color-scheme: dark)">
+<title>Jot</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-todo" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-bullet" viewBox="0 0 24 24"><path d="M5 7h.01M5 12h.01M5 17h.01" stroke-width="3"/><path d="M10 7h10M10 12h10M10 17h10"/></symbol>
+  <symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M9 5H5v14h4M15 5h4v14h-4M9.5 12h5"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M4 5h16M11 12h9M4 19h16M4 9.5 7 12l-3 2.5"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M4 5h16M11 12h9M4 19h16M7 9.5 4 12l3 2.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</svg>
+
+<div id="app">
+  <aside id="list" aria-label="Notes">
+    <header class="bar">
+      <h1>Jot</h1>
+      <button class="sync" type="button"></button>
+      <button class="icon" id="settings" type="button" aria-label="Sync settings"><svg><use href="#i-gear"/></svg></button>
+    </header>
+    <form id="quick">
+      <input id="quick-text" autocomplete="off" enterkeyhint="done" placeholder="Add to Inbox" aria-label="Add to Inbox">
+      <button class="icon solid" aria-label="Add"><svg><use href="#i-plus"/></svg></button>
+    </form>
+    <input id="search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off">
+    <nav id="notes"></nav>
+    <button id="new" type="button"><svg><use href="#i-plus"/></svg>New note</button>
+  </aside>
+
+  <main id="note" hidden>
+    <header class="bar">
+      <button class="icon" id="back" type="button" aria-label="All notes"><svg><use href="#i-back"/></svg></button>
+      <h2 id="title"></h2>
+      <button class="sync" type="button"></button>
+      <button class="icon" id="more" type="button" aria-label="Note menu" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-more"/></svg></button>
+      <div id="menu" role="menu" hidden>
+        <button role="menuitem" data-do="raw" type="button">Show as plain text</button>
+        <button role="menuitem" data-do="clear" type="button">Remove finished items</button>
+        <button role="menuitem" data-do="rename" type="button">Rename</button>
+        <button role="menuitem" data-do="delete" type="button">Delete note</button>
+      </div>
+    </header>
+    <div id="scroll">
+      <div id="clash" role="status" hidden></div>
+      <div id="rows"></div>
+      <textarea id="raw" aria-label="Note as plain text" spellcheck="true" hidden></textarea>
+      <button id="tail" type="button" aria-label="Add a line at the end"></button>
+      <section id="backlinks" hidden><h3>Linked from</h3><div></div></section>
+    </div>
+    <div id="suggest" hidden></div>
+    <div id="tools" role="toolbar" aria-label="Formatting">
+      <button type="button" data-tool="todo" aria-label="Checkbox"><svg><use href="#i-todo"/></svg></button>
+      <button type="button" data-tool="bullet" aria-label="Bullet"><svg><use href="#i-bullet"/></svg></button>
+      <button type="button" data-tool="heading" aria-label="Heading"><svg><use href="#i-heading"/></svg></button>
+      <button type="button" data-tool="link" aria-label="Link to a note"><svg><use href="#i-link"/></svg></button>
+      <button type="button" data-tool="out" aria-label="Move left"><svg><use href="#i-out"/></svg></button>
+      <button type="button" data-tool="in" aria-label="Move right"><svg><use href="#i-in"/></svg></button>
+      <button type="button" data-tool="undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+      <button type="button" data-tool="bin" aria-label="Remove line"><svg><use href="#i-bin"/></svg></button>
+    </div>
+  </main>
+  <div id="empty">Pick a note, or add a thought to your Inbox.</div>
+
+  <section id="setup" hidden>
+    <header class="bar">
+      <button class="icon" id="setup-back" type="button" aria-label="Back to notes"><svg><use href="#i-back"/></svg></button>
+      <h2>Sync settings</h2>
+    </header>
+    <div class="page">
+      <div id="connected" hidden>
+        <p id="connected-to"></p>
+        <p id="last-sync" class="muted"></p>
+        <button id="sync-now" type="button">Sync now</button>
+        <button id="disconnect" class="plain" type="button">Remove notes and key from this device</button>
+      </div>
+      <form id="connect">
+        <p>Notes are saved on this device. To sync them, connect a <strong>private</strong> GitHub repo.</p>
+        <label for="repo">Notes repo</label>
+        <input id="repo" placeholder="your-name/jot-notes" autocapitalize="off" autocomplete="off" spellcheck="false" required>
+        <p class="muted">No repo yet? <a id="make-repo" target="_blank" rel="noopener noreferrer" href="https://github.com/new?name=jot-notes&amp;visibility=private">Create a private one</a>.</p>
+        <label for="key">GitHub key for this device</label>
+        <input id="key" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false" required>
+        <p class="muted"><a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Jot&amp;description=Notes+sync&amp;expires_in=none&amp;contents=write">Create a key</a>. Choose “Only select repositories” and pick just the notes repo. Under permissions, set Contents to “Read and write”. When a key expires, Jot tells you and keeps your notes. The key stays on this device and is only sent to GitHub.</p>
+        <p id="connect-error" class="error" role="alert"></p>
+        <button id="connect-go">Connect</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <p id="ask-text"></p>
+    <input id="ask-input" aria-labelledby="ask-title" autocomplete="off">
+    <p id="ask-error" class="error" role="alert"></p>
+    <div class="actions"><button type="button" id="ask-no" class="plain">Cancel</button><button id="ask-yes" value="yes"></button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
